@@ -1,0 +1,39 @@
+name: 功能建议
+description: 想要的新能力或体验改进
+title: "[feat] "
+labels: ["enhancement"]
+body:
+  - type: textarea
+    id: problem
+    attributes:
+      label: 你想解决什么问题？
+      description: 描述使用场景，比直接说方案更有用
+      placeholder: 例如：一次要给手机传 30 张照片，现在得一个一个点
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: 你希望怎么做？
+    validations:
+      required: false
+
+  - type: dropdown
+    id: scope
+    attributes:
+      label: 涉及哪一端？
+      options:
+        - 电脑端
+        - 手机端
+        - 两端都要
+        - 文档 / 工程
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: constraints
+    attributes:
+      label: 约束确认
+      options:
+        - label: 我理解本项目不引入 AndroidX / 第三方运行时依赖，方案要尽量小

@@ -1,0 +1,77 @@
+name: Bug 报告
+description: 传不了、连不上、闪退、显示异常等问题
+title: "[bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请先看一遍 [使用说明](../../使用说明.md) 的常见问题，尤其是「防火墙放行」和「扫描不到电脑」。
+        如果涉及安全漏洞，请不要在这里发，按 [SECURITY.md](../../SECURITY.md) 私下报告。
+
+  - type: dropdown
+    id: platform
+    attributes:
+      label: 问题出现在哪一端？
+      options:
+        - 电脑端（Windows）
+        - 手机端（Android）
+        - 两端之间连不上 / 传不动
+        - 网页版
+    validations:
+      required: true
+
+  - type: input
+    id: versions
+    attributes:
+      label: 版本
+      description: 电脑端看窗口标题，手机端看标题下方的 v1.x.x
+      placeholder: "电脑端 v1.0.1 / 手机端 v1.0.1"
+    validations:
+      required: true
+
+  - type: input
+    id: device
+    attributes:
+      label: 设备与系统
+      placeholder: "Windows 11 24H2；手机：小米 15 / Android 16"
+    validations:
+      required: true
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 电脑端启动服务并点「防火墙放行」
+        2. 手机端点「扫描局域网」
+        3. ...
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果 / 实际结果
+    validations:
+      required: true
+
+  - type: textarea
+    id: logs
+    attributes:
+      label: 日志或截图
+      description: |
+        电脑端：`%APPDATA%\LanDrop\lan-drop.log`
+        手机端崩溃：`下载/LanDrop/crash-*.txt`
+        直接把内容贴进来即可，注意先去掉敏感信息。
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: 自查
+      options:
+        - label: 手机和电脑在同一个局域网，且没有开启 VPN
+        - label: 电脑端点过「防火墙放行」并同意
+        - label: 已尝试手动输入电脑地址（IP:8848）

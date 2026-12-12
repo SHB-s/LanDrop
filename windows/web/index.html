@@ -1,0 +1,257 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>局域网快传</title>
+<style>
+  :root {
+    --blue:#2f6fed; --blue-dark:#1b4fc0; --ink:#1c2434; --muted:#6b7890;
+    --bg:#f4f6fa; --card:#ffffff; --line:#e6ebf3;
+  }
+  *{box-sizing:border-box}
+  html,body{margin:0;padding:0}
+  body{font-family:-apple-system,"Segoe UI","Microsoft YaHei",system-ui,sans-serif;background:var(--bg);color:var(--ink);-webkit-tap-highlight-color:transparent}
+  header{background:linear-gradient(135deg,#1b4fc0,#2f6fed 60%,#4f8bff);color:#fff;padding:22px 20px 26px}
+  header h1{margin:0;font-size:20px;font-weight:600;letter-spacing:.5px}
+  header p{margin:6px 0 0;font-size:13px;opacity:.85}
+  .wrap{max-width:980px;margin:-12px auto 40px;padding:0 14px}
+  .card{background:var(--card);border-radius:14px;box-shadow:0 6px 24px rgba(24,45,90,.08);padding:14px 16px;margin-top:14px}
+  .pathbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:14px}
+  .crumb{color:var(--blue);cursor:pointer;padding:3px 5px;border-radius:6px}
+  .crumb:hover{background:#eef3ff}
+  .crumb-sep{color:#b8c2d4}
+  .actions{display:flex;gap:8px;margin-left:auto;flex-wrap:wrap}
+  button{font:inherit;border:0;border-radius:9px;padding:8px 14px;cursor:pointer;background:#eef2fa;color:#31405c}
+  button:hover{background:#e3eaf7}
+  button.primary{background:var(--blue);color:#fff}
+  button.primary:hover{background:var(--blue-dark)}
+  button.danger{background:#fdecec;color:#d33}
+  .drop{margin-top:10px;border:1.5px dashed #c7d4ea;border-radius:12px;padding:20px;text-align:center;color:var(--muted);font-size:14px;transition:.15s}
+  .drop.over{border-color:var(--blue);background:#f2f7ff;color:var(--blue)}
+  .drop b{color:var(--blue)}
+  table{width:100%;border-collapse:collapse;font-size:14px}
+  th,td{text-align:left;padding:11px 6px;border-bottom:1px solid var(--line)}
+  th{color:var(--muted);font-weight:500;font-size:12px}
+  tr:last-child td{border-bottom:0}
+  .name{display:flex;align-items:center;gap:10px;min-width:0}
+  .name span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .name.dir{cursor:pointer;color:var(--ink);font-weight:500}
+  .name.dir:hover span{color:var(--blue)}
+  .ico{width:30px;height:30px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-size:15px;flex:0 0 auto}
+  .ico.folder{background:#fff5d9;color:#c98a00}
+  .ico.file{background:#eef3ff;color:#3a6ae0}
+  .muted{color:var(--muted);font-size:12px}
+  .row-actions{white-space:nowrap;text-align:right}
+  .row-actions a,.row-actions button{font-size:13px;padding:5px 9px}
+  .row-actions a{color:var(--blue);text-decoration:none;margin-right:6px}
+  .progress{height:8px;border-radius:99px;background:#e7edf8;overflow:hidden;margin-top:10px;display:none}
+  .progress i{display:block;height:100%;width:0;background:var(--blue);transition:width .2s}
+  .progress.show{display:block}
+  .empty{padding:36px 10px;text-align:center;color:var(--muted)}
+  .toast{position:fixed;left:50%;bottom:26px;transform:translateX(-50%);background:#1c2434;color:#fff;padding:10px 18px;border-radius:99px;font-size:13px;opacity:0;pointer-events:none;transition:.25s;max-width:86vw;text-align:center}
+  .toast.show{opacity:.95}
+  .hint{font-size:12px;color:var(--muted);margin-top:10px}
+  @media(max-width:560px){th:nth-child(3),td:nth-child(3){display:none}.actions button{padding:7px 10px}}
+</style>
+</head>
+<body>
+<header>
+  <h1>局域网快传</h1>
+  <p>电脑端 · <span id="server-name">…</span> · 同一 Wi-Fi 下可直接访问</p>
+</header>
+<div class="wrap">
+  <div class="card">
+    <div class="pathbar">
+      <div id="crumbs"></div>
+      <div class="actions">
+        <button id="btn-refresh">刷新</button>
+        <button id="btn-mkdir">新建文件夹</button>
+      </div>
+    </div>
+    <div class="drop" id="drop">
+      把文件拖到这里上传，或 <b onclick="document.getElementById('file').click()">选择文件</b>
+      <input id="file" type="file" multiple hidden>
+    </div>
+    <div class="progress" id="progress"><i></i></div>
+    <div class="hint" id="hint"></div>
+  </div>
+
+  <div class="card" style="padding:4px 16px">
+    <table>
+      <thead><tr><th>名称</th><th style="width:110px">大小</th><th style="width:150px">修改时间</th><th style="width:130px"></th></tr></thead>
+      <tbody id="list"></tbody>
+    </table>
+    <div class="empty" id="empty" style="display:none">这个文件夹是空的</div>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+var SERVER_NAME = "__SERVER_NAME__";
+var AUTH_KEY = "__AUTH_KEY__";
+var PORT = "__PORT__";
+var state = { path: "" };
+
+function keyParam() { return AUTH_KEY ? ("&key=" + encodeURIComponent(AUTH_KEY)) : ""; }
+function api(url) { return url + (url.indexOf("?") >= 0 ? "" : "?") + keyParam(); }
+
+function el(id) { return document.getElementById(id); }
+function toast(msg) {
+  var t = el("toast"); t.textContent = msg; t.className = "toast show";
+  clearTimeout(t._timer); t._timer = setTimeout(function(){ t.className = "toast"; }, 2200);
+}
+function humanSize(n) {
+  if (n < 1024) return n + " B";
+  var v = n / 1024;
+  if (v < 1024) return v.toFixed(1) + " KB";
+  v /= 1024;
+  if (v < 1024) return v.toFixed(1) + " MB";
+  return (v / 1024).toFixed(2) + " GB";
+}
+function fmtTime(ms) {
+  var d = new Date(ms);
+  function p(x){ return x < 10 ? "0" + x : x; }
+  return d.getFullYear() + "-" + p(d.getMonth()+1) + "-" + p(d.getDate()) + " " + p(d.getHours()) + ":" + p(d.getMinutes());
+}
+function esc(s) {
+  return String(s).replace(/[&<>"']/g, function(c){
+    return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+  });
+}
+
+function renderCrumbs() {
+  var parts = state.path ? state.path.split("/") : [];
+  var html = '<span class="crumb" data-path="">共享文件夹</span>';
+  var acc = [];
+  for (var i = 0; i < parts.length; i++) {
+    acc.push(parts[i]);
+    html += '<span class="crumb-sep">/</span><span class="crumb" data-path="' + esc(acc.join("/")) + '">' + esc(parts[i]) + '</span>';
+  }
+  el("crumbs").innerHTML = html;
+  var crumbs = el("crumbs").getElementsByClassName("crumb");
+  for (var j = 0; j < crumbs.length; j++) {
+    crumbs[j].onclick = function(){ openDir(this.getAttribute("data-path")); };
+  }
+}
+
+function loadList() {
+  renderCrumbs();
+  el("empty").style.display = "none";
+  fetch(api("/api/list?path=" + encodeURIComponent(state.path)))
+    .then(function(r){ return r.json().then(function(j){ return { ok: r.ok, data: j }; }); })
+    .then(function(res){
+      if (!res.ok) { throw new Error(res.data.error || "读取失败"); }
+      var rows = [];
+      var entries = res.data.entries || [];
+      for (var i = 0; i < entries.length; i++) {
+        var e = entries[i];
+        var icon = e.dir
+          ? '<div class="ico folder">📁</div>'
+          : '<div class="ico file">📄</div>';
+        var nameCell = '<div class="name ' + (e.dir ? "dir" : "") + '" data-name="' + esc(e.name) + '" data-dir="' + e.dir + '">' +
+          icon + '<span title="' + esc(e.name) + '">' + esc(e.name) + '</span></div>';
+        var action = e.dir
+          ? '<a href="#" data-zip="' + esc(e.name) + '">打包下载</a><button class="danger" data-del="' + esc(e.name) + '">删除</button>'
+          : '<a href="' + api("/api/download?path=" + encodeURIComponent(joinPath(e.name))) + '">下载</a><button class="danger" data-del="' + esc(e.name) + '">删除</button>';
+        rows.push('<tr><td>' + nameCell + '</td><td class="muted">' + (e.dir ? "文件夹" : humanSize(e.size)) +
+          '</td><td class="muted">' + fmtTime(e.mtime) + '</td><td class="row-actions">' + action + '</td></tr>');
+      }
+      el("list").innerHTML = rows.join("");
+      if (!entries.length) el("empty").style.display = "block";
+      el("hint").textContent = entries.length ? ("共 " + entries.length + " 项") : "";
+      bindRows();
+    })
+    .catch(function(err){ toast(err.message); });
+}
+
+function joinPath(name) { return state.path ? (state.path + "/" + name) : name; }
+
+function bindRows() {
+  var dirs = el("list").getElementsByClassName("name dir");
+  for (var i = 0; i < dirs.length; i++) {
+    dirs[i].onclick = (function(name){ return function(){ openDir(joinPath(name)); }; })(dirs[i].getAttribute("data-name"));
+  }
+  var dels = el("list").querySelectorAll("[data-del]");
+  for (var k = 0; k < dels.length; k++) {
+    dels[k].onclick = (function(name){ return function(ev){
+      ev.stopPropagation();
+      if (!confirm("确定删除「" + name + "」？")) return;
+      fetch(api("/api/delete?path=" + encodeURIComponent(joinPath(name))), { method: "POST" })
+        .then(function(r){ return r.json(); })
+        .then(function(j){ if (j.error) throw new Error(j.error); toast("已删除"); loadList(); })
+        .catch(function(e){ toast(e.message); });
+    }; })(dels[k].getAttribute("data-del"));
+  }
+  var zips = el("list").querySelectorAll("[data-zip]");
+  for (var z = 0; z < zips.length; z++) {
+    zips[z].onclick = (function(name){ return function(ev){
+      ev.preventDefault();
+      window.location.href = api("/api/zip?path=" + encodeURIComponent(joinPath(name)));
+    }; })(zips[z].getAttribute("data-zip"));
+  }
+}
+
+function openDir(path) { state.path = path || ""; loadList(); }
+
+function uploadFiles(files) {
+  if (!files || !files.length) return;
+  var list = Array.prototype.slice.call(files);
+  var done = 0, failed = 0;
+  el("progress").className = "progress show";
+  function next() {
+    if (!list.length) {
+      el("progress").className = "progress";
+      el("progress").firstElementChild.style.width = "0%";
+      if (failed) toast("完成 " + done + " 个，失败 " + failed + " 个");
+      else toast("已上传 " + done + " 个文件");
+      loadList();
+      return;
+    }
+    var file = list.shift();
+    var xhr = new XMLHttpRequest();
+    xhr.open("POST", api("/api/upload?path=" + encodeURIComponent(state.path) + "&name=" + encodeURIComponent(file.name)));
+    xhr.setRequestHeader("Content-Type", "application/octet-stream");
+    if (AUTH_KEY) xhr.setRequestHeader("X-Auth", AUTH_KEY);
+    xhr.upload.onprogress = function(ev) {
+      if (ev.lengthComputable) el("progress").firstElementChild.style.width = (ev.loaded / ev.total * 100) + "%";
+    };
+    xhr.onload = function() {
+      var j = null;
+      try { j = JSON.parse(xhr.responseText); } catch (e) { }
+      if (xhr.status >= 200 && xhr.status < 300) done++;
+      else { failed++; toast((j && j.error) || ("上传失败：" + file.name)); }
+      next();
+    };
+    xhr.onerror = function() { failed++; toast("网络错误：" + file.name); next(); };
+    xhr.send(file);
+  }
+  next();
+}
+
+el("btn-refresh").onclick = loadList;
+el("btn-mkdir").onclick = function() {
+  var name = prompt("新建文件夹名称");
+  if (!name) return;
+  fetch(api("/api/mkdir?path=" + encodeURIComponent(state.path) + "&name=" + encodeURIComponent(name)), { method: "POST" })
+    .then(function(r){ return r.json(); })
+    .then(function(j){ if (j.error) throw new Error(j.error); toast("已创建"); loadList(); })
+    .catch(function(e){ toast(e.message); });
+};
+el("file").onchange = function(){ uploadFiles(this.files); this.value = ""; };
+
+var drop = el("drop");
+["dragenter","dragover"].forEach(function(ev){
+  drop.addEventListener(ev, function(e){ e.preventDefault(); drop.className = "drop over"; });
+});
+["dragleave","drop"].forEach(function(ev){
+  drop.addEventListener(ev, function(e){ e.preventDefault(); drop.className = "drop"; });
+});
+drop.addEventListener("drop", function(e){ uploadFiles(e.dataTransfer.files); });
+
+document.addEventListener("DOMContentLoaded", function(){});
+el("server-name").textContent = SERVER_NAME;
+loadList();
+</script>
+</body>
+</html>

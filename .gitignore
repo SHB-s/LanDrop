@@ -1,0 +1,33 @@
+# Windows / Android 构建产物
+/dist/
+*.idsig
+
+# 日志与崩溃记录
+*.log
+crash-*.txt
+
+# Android
+android/.gradle/
+android/.kotlin/
+android/build/
+android/app/build/
+android/local.properties
+android/.idea/
+android/captures/
+android/*.iml
+*.apk
+*.aab
+*.jks
+
+# .NET / Visual Studio
+.vs/
+*.user
+*.suo
+bin/
+obj/
+
+# 系统与编辑器
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
