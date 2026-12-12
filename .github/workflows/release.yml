@@ -30,10 +30,11 @@ jobs:
         run: |
           $sdk = $env:ANDROID_SDK_ROOT
           if (-not $sdk) { $sdk = $env:ANDROID_HOME }
-          $sdkmanager = Join-Path $sdk 'cmdline-tools\latest\bin\sdkmanager.bat'
-          if (Test-Path $sdkmanager) {
-            & $sdkmanager --licenses > $null 2>&1
-            & $sdkmanager "platform-tools" "platforms;android-37.0" "build-tools;37.0.0"
+          $sdkmanager = Get-ChildItem (Join-Path $sdk 'cmdline-tools') -Recurse -Filter 'sdkmanager.bat' -ErrorAction SilentlyContinue |
+                        Select-Object -First 1 -ExpandProperty FullName
+          if ($sdkmanager) {
+            & $sdkmanager --licenses | Out-Null
+            & $sdkmanager --install "platforms;android-37.0" "build-tools;37.0.0"
           }
           Push-Location android
           .\gradlew.bat assembleRelease --no-daemon
